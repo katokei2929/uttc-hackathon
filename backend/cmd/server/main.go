@@ -89,7 +89,7 @@ func newGenerator() service.Generator {
 		return nil
 	}
 	location := getenv("GOOGLE_CLOUD_LOCATION", "asia-northeast1")
-	model := getenv("GEMINI_MODEL", "gemini-2.5-flash")
+	model := getenv("GEMINI_MODEL", "gemini-3.8-flash")
 	client, err := gemini.New(context.Background(), project, location, model)
 	if err != nil {
 		log.Printf("ai: init failed; AI features are disabled: %v", err)
