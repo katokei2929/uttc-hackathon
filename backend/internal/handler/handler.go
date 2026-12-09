@@ -5,22 +5,31 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"log"
 	"net/http"
-	"slices"
 	"time"
+
+	"github.com/keigo/uttc-hackathon/backend/internal/service"
 )
 
+const maxBodyBytes = 1 << 20 // 1MB
+
 type Handler struct {
-	db *sql.DB
+	db   *sql.DB
+	auth *service.AuthService
 }
 
-func New(db *sql.DB) *Handler {
-	return &Handler{db: db}
+func New(db *sql.DB, auth *service.AuthService) *Handler {
+	return &Handler{db: db, auth: auth}
 }
 
 func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /health", h.health)
+
+	mux.HandleFunc("POST /api/auth/signup", h.signup)
+	mux.HandleFunc("POST /api/auth/login", h.login)
+	mux.Handle("GET /api/me", h.requireAuth(http.HandlerFunc(h.me)))
 }
 
 // health はサーバーと DB の疎通を返す。DB に届かない場合は 503。
@@ -44,20 +53,28 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 	}
 }
 
-// CORS は許可したオリジンからのリクエストにだけ CORS ヘッダーを付ける。
-func CORS(allowed []string, next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		origin := r.Header.Get("Origin")
-		if origin != "" && slices.Contains(allowed, origin) {
-			w.Header().Set("Access-Control-Allow-Origin", origin)
-			w.Header().Set("Vary", "Origin")
-			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
-			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
+// writeError は {"error": message} を返す。message は利用者に見せる文言。
+func writeError(w http.ResponseWriter, status int, message string) {
+	writeJSON(w, status, map[string]string{"error": message})
+}
+
+// internalError は詳細をログにだけ残し、利用者には一般的な文言を返す。
+func internalError(w http.ResponseWriter, r *http.Request, err error) {
+	log.Printf("%s %s: %v", r.Method, r.URL.Path, err)
+	writeError(w, http.StatusInternalServerError, "サーバーでエラーが発生しました")
+}
+
+// decodeJSON はリクエスト本文を dst に読み込む。失敗時はレスポンスを書いて false を返す。
+func decodeJSON(w http.ResponseWriter, r *http.Request, dst any) bool {
+	r.Body = http.MaxBytesReader(w, r.Body, maxBodyBytes)
+	if err := json.NewDecoder(r.Body).Decode(dst); err != nil {
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			writeError(w, http.StatusRequestEntityTooLarge, "リクエストが大きすぎます")
+			return false
 		}
-		if r.Method == http.MethodOptions {
-			w.WriteHeader(http.StatusNoContent)
-			return
-		}
-		next.ServeHTTP(w, r)
-	})
+		writeError(w, http.StatusBadRequest, "リクエストの形式が正しくありません")
+		return false
+	}
+	return true
 }

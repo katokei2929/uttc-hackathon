@@ -1,2 +1,67 @@
 // バックエンドの URL。Vercel では環境変数 VITE_API_BASE_URL に Cloud Run の URL を設定する。
 export const API_BASE_URL: string = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080'
+
+const TOKEN_KEY = 'token'
+
+export const tokenStore = {
+  get: () => localStorage.getItem(TOKEN_KEY),
+  set: (token: string) => localStorage.setItem(TOKEN_KEY, token),
+  clear: () => localStorage.removeItem(TOKEN_KEY),
+}
+
+/** API が返したエラー。message は利用者にそのまま見せられる文言。 */
+export class ApiError extends Error {
+  readonly status: number
+
+  constructor(status: number, message: string) {
+    super(message)
+    this.name = 'ApiError'
+    this.status = status
+  }
+}
+
+type RequestOptions = {
+  method?: string
+  body?: unknown
+  signal?: AbortSignal
+}
+
+/** JSON API を呼ぶ。ログイン中ならトークンを付ける。2xx 以外は ApiError を投げる。 */
+export async function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const headers: Record<string, string> = {}
+  if (options.body !== undefined) headers['Content-Type'] = 'application/json'
+  const token = tokenStore.get()
+  if (token) headers['Authorization'] = `Bearer ${token}`
+
+  let res: Response
+  try {
+    res = await fetch(`${API_BASE_URL}${path}`, {
+      method: options.method ?? 'GET',
+      headers,
+      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      signal: options.signal,
+    })
+  } catch (err) {
+    if (options.signal?.aborted) throw err
+    throw new ApiError(0, 'サーバーに接続できません。通信環境を確認してください')
+  }
+
+  if (!res.ok) {
+    const data: { error?: string } | null = await res.json().catch(() => null)
+    throw new ApiError(res.status, data?.error ?? `エラーが発生しました (${res.status})`)
+  }
+  if (res.status === 204) return undefined as T
+  return res.json()
+}
+
+export type User = {
+  id: number
+  email: string
+  displayName: string
+  createdAt: string
+}
+
+export type AuthResponse = {
+  token: string
+  user: User
+}
