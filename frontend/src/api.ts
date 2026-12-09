@@ -29,7 +29,9 @@ type RequestOptions = {
 /** JSON API を呼ぶ。ログイン中ならトークンを付ける。2xx 以外は ApiError を投げる。 */
 export async function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const headers: Record<string, string> = {}
-  if (options.body !== undefined) headers['Content-Type'] = 'application/json'
+  // FormData のときは、ブラウザが boundary 付きの Content-Type を付けるので指定しない
+  const isForm = options.body instanceof FormData
+  if (options.body !== undefined && !isForm) headers['Content-Type'] = 'application/json'
   const token = tokenStore.get()
   if (token) headers['Authorization'] = `Bearer ${token}`
 
@@ -38,7 +40,11 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
     res = await fetch(`${API_BASE_URL}${path}`, {
       method: options.method ?? 'GET',
       headers,
-      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      body: isForm
+        ? (options.body as FormData)
+        : options.body === undefined
+          ? undefined
+          : JSON.stringify(options.body),
       signal: options.signal,
     })
   } catch (err) {
@@ -64,4 +70,30 @@ export type User = {
 export type AuthResponse = {
   token: string
   user: User
+}
+
+export type Item = {
+  id: number
+  title: string
+  description: string
+  price: number
+  status: 'on_sale' | 'sold'
+  hasImage: boolean
+  seller: { id: number; displayName: string }
+  createdAt: string
+}
+
+export type Purchase = {
+  id: number
+  item: Item
+  price: number
+  purchasedAt: string
+}
+
+export function itemImageUrl(item: Item): string | null {
+  return item.hasImage ? `${API_BASE_URL}/api/items/${item.id}/image` : null
+}
+
+export function formatPrice(price: number): string {
+  return `¥${price.toLocaleString('ja-JP')}`
 }

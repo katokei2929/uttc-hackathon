@@ -16,12 +16,13 @@ import (
 const maxBodyBytes = 1 << 20 // 1MB
 
 type Handler struct {
-	db   *sql.DB
-	auth *service.AuthService
+	db    *sql.DB
+	auth  *service.AuthService
+	items *service.ItemService
 }
 
-func New(db *sql.DB, auth *service.AuthService) *Handler {
-	return &Handler{db: db, auth: auth}
+func New(db *sql.DB, auth *service.AuthService, items *service.ItemService) *Handler {
+	return &Handler{db: db, auth: auth, items: items}
 }
 
 func (h *Handler) Register(mux *http.ServeMux) {
@@ -30,6 +31,15 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/auth/signup", h.signup)
 	mux.HandleFunc("POST /api/auth/login", h.login)
 	mux.Handle("GET /api/me", h.requireAuth(http.HandlerFunc(h.me)))
+	mux.Handle("GET /api/me/items", h.requireAuth(http.HandlerFunc(h.listMyItems)))
+	mux.Handle("GET /api/me/purchases", h.requireAuth(http.HandlerFunc(h.listMyPurchases)))
+
+	// 商品の閲覧はログインなしでできる
+	mux.HandleFunc("GET /api/items", h.listItems)
+	mux.HandleFunc("GET /api/items/{id}", h.getItem)
+	mux.HandleFunc("GET /api/items/{id}/image", h.getItemImage)
+	mux.Handle("POST /api/items", h.requireAuth(http.HandlerFunc(h.createItem)))
+	mux.Handle("POST /api/items/{id}/purchase", h.requireAuth(http.HandlerFunc(h.purchaseItem)))
 }
 
 // health はサーバーと DB の疎通を返す。DB に届かない場合は 503。
