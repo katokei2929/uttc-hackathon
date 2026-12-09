@@ -1,0 +1,12 @@
+.env
+.env.local
+.DS_Store
+.idea/
+.vscode/
+
+# frontend
+node_modules/
+dist/
+
+# backend
+/backend/server
