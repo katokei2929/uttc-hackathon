@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
-import { api, formatPrice, type Item } from '../api'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { api, formatPrice, type Conversation, type Item } from '../api'
 import { useAuth } from '../auth/context'
 import { ItemImage } from '../components/ItemGrid'
 import { useFetch } from '../hooks/useFetch'
@@ -30,6 +30,7 @@ export function ItemPage() {
         <p className="muted">出品者: {item.seller.displayName}</p>
         {/* key で、別の商品へ移ったときに購入の途中状態を持ち越さない */}
         <PurchasePanel key={item.id} item={item} onPurchased={reload} />
+        <AskSellerButton key={`ask-${item.id}`} item={item} />
         <h2>商品の説明</h2>
         <p className="description">{item.description || '説明はありません。'}</p>
       </div>
@@ -103,6 +104,41 @@ function PurchasePanel({ item, onPurchased }: { item: Item; onPurchased: () => v
         </p>
       )}
       {action}
+    </div>
+  )
+}
+
+/** 出品者との会話を開く。ログイン中で、自分の商品でないときだけ表示する。 */
+function AskSellerButton({ item }: { item: Item }) {
+  const { state } = useAuth()
+  const navigate = useNavigate()
+  const [opening, setOpening] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  if (state.status !== 'signedIn' || state.user.id === item.seller.id) return null
+
+  async function open() {
+    setOpening(true)
+    setError(null)
+    try {
+      const conversation = await api<Conversation>(`/api/items/${item.id}/conversations`, { method: 'POST' })
+      navigate(`/messages/${conversation.id}`)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '会話を開けませんでした')
+      setOpening(false)
+    }
+  }
+
+  return (
+    <div className="purchase">
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      <button type="button" className="secondary" onClick={open} disabled={opening}>
+        出品者に質問する
+      </button>
     </div>
   )
 }

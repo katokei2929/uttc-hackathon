@@ -16,13 +16,14 @@ import (
 const maxBodyBytes = 1 << 20 // 1MB
 
 type Handler struct {
-	db    *sql.DB
-	auth  *service.AuthService
-	items *service.ItemService
+	db            *sql.DB
+	auth          *service.AuthService
+	items         *service.ItemService
+	conversations *service.ConversationService
 }
 
-func New(db *sql.DB, auth *service.AuthService, items *service.ItemService) *Handler {
-	return &Handler{db: db, auth: auth, items: items}
+func New(db *sql.DB, auth *service.AuthService, items *service.ItemService, conversations *service.ConversationService) *Handler {
+	return &Handler{db: db, auth: auth, items: items, conversations: conversations}
 }
 
 func (h *Handler) Register(mux *http.ServeMux) {
@@ -40,6 +41,13 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/items/{id}/image", h.getItemImage)
 	mux.Handle("POST /api/items", h.requireAuth(http.HandlerFunc(h.createItem)))
 	mux.Handle("POST /api/items/{id}/purchase", h.requireAuth(http.HandlerFunc(h.purchaseItem)))
+
+	// DM。会話は商品ごとに、問い合わせた人と出品者の間で1つ
+	mux.Handle("POST /api/items/{id}/conversations", h.requireAuth(http.HandlerFunc(h.startConversation)))
+	mux.Handle("GET /api/conversations", h.requireAuth(http.HandlerFunc(h.listConversations)))
+	mux.Handle("GET /api/conversations/{id}", h.requireAuth(http.HandlerFunc(h.getConversation)))
+	mux.Handle("GET /api/conversations/{id}/messages", h.requireAuth(http.HandlerFunc(h.listMessages)))
+	mux.Handle("POST /api/conversations/{id}/messages", h.requireAuth(http.HandlerFunc(h.sendMessage)))
 }
 
 // health はサーバーと DB の疎通を返す。DB に届かない場合は 503。

@@ -97,3 +97,23 @@ export function itemImageUrl(item: Item): string | null {
 export function formatPrice(price: number): string {
   return `¥${price.toLocaleString('ja-JP')}`
 }
+
+export type Conversation = {
+  id: number
+  item: Item
+  buyer: { id: number; displayName: string } // 問い合わせた人。相手は item.seller
+  lastMessage: string
+  updatedAt: string
+}
+
+export type Message = {
+  id: number
+  senderId: number
+  body: string
+  createdAt: string
+}
+
+/** 会話の相手(自分ではない方)を返す。 */
+export function counterpartOf(c: Conversation, me: User): { id: number; displayName: string } {
+  return c.buyer.id === me.id ? c.item.seller : c.buyer
+}

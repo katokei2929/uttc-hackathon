@@ -3,6 +3,8 @@ import { Link, Navigate, Route, Routes } from 'react-router-dom'
 import type { User } from './api'
 import { useAuth } from './auth/context'
 import { AuthPage } from './pages/AuthPage'
+import { ConversationPage } from './pages/ConversationPage'
+import { ConversationsPage } from './pages/ConversationsPage'
 import { HomePage } from './pages/HomePage'
 import { ItemPage } from './pages/ItemPage'
 import { MyPage } from './pages/MyPage'
@@ -26,6 +28,7 @@ function App() {
         <nav>
           {state.status === 'signedIn' ? (
             <>
+              <Link to="/messages">メッセージ</Link>
               <Link to="/mypage">{state.user.displayName}</Link>
               <button type="button" className="link" onClick={logout}>
                 ログアウト
@@ -49,6 +52,8 @@ function App() {
         <Route path="/items/:id" element={<ItemPage />} />
         <Route path="/sell" element={signedIn(() => <SellPage />)} />
         <Route path="/mypage" element={signedIn((user) => <MyPage user={user} />)} />
+        <Route path="/messages" element={signedIn((user) => <ConversationsPage user={user} />)} />
+        <Route path="/messages/:id" element={signedIn((user) => <ConversationPage user={user} />)} />
         {/* key を変えて、画面を切り替えたときに入力内容とエラー表示を持ち越さない */}
         <Route path="/login" element={<AuthPage key="login" mode="login" />} />
         <Route path="/signup" element={<AuthPage key="signup" mode="signup" />} />

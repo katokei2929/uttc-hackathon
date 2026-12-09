@@ -41,8 +41,10 @@ func main() {
 	}
 
 	mux := http.NewServeMux()
-	items := service.NewItemService(repository.NewItemRepository(conn))
-	handler.New(conn, auth, items).Register(mux)
+	itemRepo := repository.NewItemRepository(conn)
+	items := service.NewItemService(itemRepo)
+	conversations := service.NewConversationService(repository.NewConversationRepository(conn), itemRepo)
+	handler.New(conn, auth, items, conversations).Register(mux)
 
 	origins := strings.Split(getenv("ALLOWED_ORIGINS", "http://localhost:5173"), ",")
 	srv := &http.Server{
