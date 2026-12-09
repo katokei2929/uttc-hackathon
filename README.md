@@ -30,7 +30,36 @@ npm --prefix frontend install
 npm --prefix frontend run dev
 ```
 
-http://localhost:5173 を開き、「API: ok」「DB: ok」と表示されれば疎通している。
+http://localhost:5173 を開くと商品一覧が表示される。
+
+AI 機能は `GOOGLE_CLOUD_PROJECT` が無いと無効になる。ローカルで画面だけ確かめるときは、
+Gemini を呼ばずに固定の応答を返すモードでバックエンドを起動する。
+
+```bash
+AI_BACKEND=fake go -C backend run ./cmd/server
+```
+
+## デプロイ
+
+### バックエンド(Cloud Run)
+
+`main` へのプッシュで Cloud Build が `backend/Dockerfile` をビルドし、Cloud Run の
+サービス `uttc-hackathon-api`(asia-northeast1)へ自動でデプロイする。
+
+| 種類 | 名前 | 値 |
+|---|---|---|
+| 環境変数 | `DB_USER` / `DB_NAME` | Cloud SQL のユーザーとデータベース |
+| 環境変数 | `INSTANCE_UNIX_SOCKET` | `/cloudsql/<project>:<region>:<instance>` |
+| 環境変数 | `GOOGLE_CLOUD_PROJECT` / `GOOGLE_CLOUD_LOCATION` | Gemini(Vertex AI)の呼び出し先 |
+| 環境変数 | `ALLOWED_ORIGINS` | フロントエンドの URL(カンマ区切りで複数指定できる) |
+| シークレット | `DB_PASSWORD` / `JWT_SECRET` | Secret Manager から渡す |
+
+テーブルはサーバーの起動時に `backend/migrations/` から自動で作られる。
+
+### フロントエンド(Vercel)
+
+Root Directory を `frontend` にしてリポジトリを取り込み、環境変数 `VITE_API_BASE_URL` に
+Cloud Run の URL を設定する。デプロイ後、その URL を Cloud Run の `ALLOWED_ORIGINS` に加える。
 
 ## 環境変数
 
