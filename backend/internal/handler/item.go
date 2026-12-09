@@ -62,16 +62,42 @@ func (h *Handler) getItemImage(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// createItem は multipart/form-data で title, description, price と、任意の image を受け取る。
-func (h *Handler) createItem(w http.ResponseWriter, r *http.Request) {
+// parseItemForm は multipart/form-data を読み、任意の image の中身を返す。
+// 失敗時はレスポンスを書いて false を返す。呼び出し側は r.FormValue で他の項目を読める。
+func parseItemForm(w http.ResponseWriter, r *http.Request) (image []byte, ok bool) {
 	r.Body = http.MaxBytesReader(w, r.Body, maxCreateItemBytes)
 	if err := r.ParseMultipartForm(maxCreateItemBytes); err != nil {
 		var tooLarge *http.MaxBytesError
 		if errors.As(err, &tooLarge) {
 			writeError(w, http.StatusRequestEntityTooLarge, "画像は5MB以内にしてください")
-			return
+			return nil, false
 		}
 		writeError(w, http.StatusBadRequest, "リクエストの形式が正しくありません")
+		return nil, false
+	}
+
+	file, _, err := r.FormFile("image")
+	switch {
+	case errors.Is(err, http.ErrMissingFile):
+		return nil, true // 画像なし
+	case err != nil:
+		writeError(w, http.StatusBadRequest, "画像を読み込めませんでした")
+		return nil, false
+	}
+	defer file.Close()
+
+	image, err = io.ReadAll(file)
+	if err != nil {
+		internalError(w, r, err)
+		return nil, false
+	}
+	return image, true
+}
+
+// createItem は multipart/form-data で title, description, price と、任意の image を受け取る。
+func (h *Handler) createItem(w http.ResponseWriter, r *http.Request) {
+	image, ok := parseItemForm(w, r)
+	if !ok {
 		return
 	}
 	defer r.MultipartForm.RemoveAll() //nolint:errcheck // 一時ファイルの掃除
@@ -80,22 +106,6 @@ func (h *Handler) createItem(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "価格は数字で入力してください")
 		return
-	}
-
-	var image []byte
-	file, _, err := r.FormFile("image")
-	switch {
-	case errors.Is(err, http.ErrMissingFile):
-		// 画像なしの出品
-	case err != nil:
-		writeError(w, http.StatusBadRequest, "画像を読み込めませんでした")
-		return
-	default:
-		defer file.Close()
-		if image, err = io.ReadAll(file); err != nil {
-			internalError(w, r, err)
-			return
-		}
 	}
 
 	item, err := h.items.Create(r.Context(), currentUser(r), service.CreateItemInput{

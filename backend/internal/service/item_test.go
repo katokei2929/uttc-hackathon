@@ -36,7 +36,7 @@ var (
 
 func TestCreateItem(t *testing.T) {
 	store := &fakeItems{}
-	svc := NewItemService(store)
+	svc := NewItemService(store, nil)
 
 	item, err := svc.Create(context.Background(), seller, CreateItemInput{
 		Title: "  カメラ  ", Description: " 美品です ", Price: 12000, Image: pngBytes,
@@ -57,7 +57,7 @@ func TestCreateItem(t *testing.T) {
 
 func TestCreateItemWithoutImage(t *testing.T) {
 	store := &fakeItems{}
-	_, err := NewItemService(store).Create(context.Background(), seller, CreateItemInput{Title: "本", Price: 300})
+	_, err := NewItemService(store, nil).Create(context.Background(), seller, CreateItemInput{Title: "本", Price: 300})
 	if err != nil {
 		t.Fatalf("Create: %v", err)
 	}
@@ -90,7 +90,7 @@ func TestCreateItemValidation(t *testing.T) {
 			in := valid
 			tc.mutate(&in)
 
-			_, err := NewItemService(store).Create(context.Background(), seller, in)
+			_, err := NewItemService(store, nil).Create(context.Background(), seller, in)
 			var invalid *ValidationError
 			if !errors.As(err, &invalid) {
 				t.Errorf("got %v, want ValidationError", err)
@@ -103,7 +103,7 @@ func TestCreateItemValidation(t *testing.T) {
 }
 
 func TestListRejectsLongQuery(t *testing.T) {
-	_, err := NewItemService(&fakeItems{}).List(context.Background(), strings.Repeat("あ", 101))
+	_, err := NewItemService(&fakeItems{}, nil).List(context.Background(), strings.Repeat("あ", 101))
 	var invalid *ValidationError
 	if !errors.As(err, &invalid) {
 		t.Errorf("got %v, want ValidationError", err)

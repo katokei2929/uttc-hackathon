@@ -20,10 +20,11 @@ type Handler struct {
 	auth          *service.AuthService
 	items         *service.ItemService
 	conversations *service.ConversationService
+	ai            *service.AIService
 }
 
-func New(db *sql.DB, auth *service.AuthService, items *service.ItemService, conversations *service.ConversationService) *Handler {
-	return &Handler{db: db, auth: auth, items: items, conversations: conversations}
+func New(db *sql.DB, auth *service.AuthService, items *service.ItemService, conversations *service.ConversationService, ai *service.AIService) *Handler {
+	return &Handler{db: db, auth: auth, items: items, conversations: conversations, ai: ai}
 }
 
 func (h *Handler) Register(mux *http.ServeMux) {
@@ -48,6 +49,11 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.Handle("GET /api/conversations/{id}", h.requireAuth(http.HandlerFunc(h.getConversation)))
 	mux.Handle("GET /api/conversations/{id}/messages", h.requireAuth(http.HandlerFunc(h.listMessages)))
 	mux.Handle("POST /api/conversations/{id}/messages", h.requireAuth(http.HandlerFunc(h.sendMessage)))
+
+	// 生成 AI(Gemini)。課金が発生するのでログインを必須にする
+	mux.HandleFunc("GET /api/ai/status", h.aiStatus)
+	mux.Handle("POST /api/ai/listing-draft", h.requireAuth(http.HandlerFunc(h.draftListing)))
+	mux.Handle("POST /api/conversations/{id}/reply-suggestion", h.requireAuth(http.HandlerFunc(h.suggestReply)))
 }
 
 // health はサーバーと DB の疎通を返す。DB に届かない場合は 503。

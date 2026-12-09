@@ -117,3 +117,11 @@ export type Message = {
 export function counterpartOf(c: Conversation, me: User): { id: number; displayName: string } {
   return c.buyer.id === me.id ? c.item.seller : c.buyer
 }
+
+/** AI が提案する出品内容。 */
+export type ListingDraft = {
+  title: string
+  description: string
+  suggestedPrice: number
+  priceReason: string
+}

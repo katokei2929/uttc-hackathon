@@ -38,12 +38,18 @@ type ItemStore interface {
 	ListPurchases(ctx context.Context, buyerID int64, limit int) ([]model.Purchase, error)
 }
 
-type ItemService struct {
-	items ItemStore
+// ListingChecker は出品内容が出品禁止物に当たるかを判定する。
+type ListingChecker interface {
+	CheckListing(ctx context.Context, title, description string, image *model.Image) ListingCheck
 }
 
-func NewItemService(items ItemStore) *ItemService {
-	return &ItemService{items: items}
+type ItemService struct {
+	items   ItemStore
+	checker ListingChecker // nil なら審査しない
+}
+
+func NewItemService(items ItemStore, checker ListingChecker) *ItemService {
+	return &ItemService{items: items, checker: checker}
 }
 
 type CreateItemInput struct {
@@ -69,17 +75,15 @@ func (s *ItemService) Create(ctx context.Context, seller *model.User, in CreateI
 		return nil, &ValidationError{Message: fmt.Sprintf("価格は%d円以上%d円以下にしてください", MinPrice, MaxPrice)}
 	}
 
-	var image *model.Image
-	if len(in.Image) > 0 {
-		if len(in.Image) > MaxImageBytes {
-			return nil, &ValidationError{Message: "画像は5MB以内にしてください"}
+	image, err := validateImage(in.Image)
+	if err != nil {
+		return nil, err
+	}
+
+	if s.checker != nil {
+		if check := s.checker.CheckListing(ctx, title, description, image); check.Prohibited {
+			return nil, &ValidationError{Message: "この商品は出品できません: " + check.Reason}
 		}
-		// 申告された Content-Type は信用せず、中身から形式を判定する
-		contentType := http.DetectContentType(in.Image)
-		if !allowedImageTypes[contentType] {
-			return nil, &ValidationError{Message: "画像は JPEG・PNG・WebP のいずれかにしてください"}
-		}
-		image = &model.Image{ContentType: contentType, Data: in.Image}
 	}
 
 	item := &model.Item{
@@ -92,6 +96,22 @@ func (s *ItemService) Create(ctx context.Context, seller *model.User, in CreateI
 		return nil, err
 	}
 	return item, nil
+}
+
+// validateImage は画像の大きさと形式を確かめる。data が空なら nil を返す。
+func validateImage(data []byte) (*model.Image, error) {
+	if len(data) == 0 {
+		return nil, nil
+	}
+	if len(data) > MaxImageBytes {
+		return nil, &ValidationError{Message: "画像は5MB以内にしてください"}
+	}
+	// 申告された Content-Type は信用せず、中身から形式を判定する
+	contentType := http.DetectContentType(data)
+	if !allowedImageTypes[contentType] {
+		return nil, &ValidationError{Message: "画像は JPEG・PNG・WebP のいずれかにしてください"}
+	}
+	return &model.Image{ContentType: contentType, Data: data}, nil
 }
 
 // List は商品を新しい順に返す。query があればタイトルと説明から探す。

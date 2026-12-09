@@ -4,13 +4,36 @@
     {
       "name": "frontend",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["--prefix", "frontend", "run", "dev"],
+      "runtimeArgs": [
+        "--prefix",
+        "frontend",
+        "run",
+        "dev"
+      ],
       "port": 5173
     },
     {
       "name": "backend",
       "runtimeExecutable": "go",
-      "runtimeArgs": ["-C", "backend", "run", "./cmd/server"],
+      "runtimeArgs": [
+        "-C",
+        "backend",
+        "run",
+        "./cmd/server"
+      ],
+      "port": 8080
+    },
+    {
+      "name": "backend-fake-ai",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "AI_BACKEND=fake",
+        "go",
+        "-C",
+        "backend",
+        "run",
+        "./cmd/server"
+      ],
       "port": 8080
     }
   ]

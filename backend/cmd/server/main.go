@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/keigo/uttc-hackathon/backend/internal/db"
+	"github.com/keigo/uttc-hackathon/backend/internal/gemini"
 	"github.com/keigo/uttc-hackathon/backend/internal/handler"
 	"github.com/keigo/uttc-hackathon/backend/internal/repository"
 	"github.com/keigo/uttc-hackathon/backend/internal/service"
@@ -42,9 +43,10 @@ func main() {
 
 	mux := http.NewServeMux()
 	itemRepo := repository.NewItemRepository(conn)
-	items := service.NewItemService(itemRepo)
 	conversations := service.NewConversationService(repository.NewConversationRepository(conn), itemRepo)
-	handler.New(conn, auth, items, conversations).Register(mux)
+	ai := service.NewAIService(newGenerator(), conversations)
+	items := service.NewItemService(itemRepo, ai)
+	handler.New(conn, auth, items, conversations, ai).Register(mux)
 
 	origins := strings.Split(getenv("ALLOWED_ORIGINS", "http://localhost:5173"), ",")
 	srv := &http.Server{
@@ -70,6 +72,31 @@ func main() {
 	if err := srv.Shutdown(ctx); err != nil {
 		log.Printf("shutdown: %v", err)
 	}
+}
+
+// newGenerator は生成 AI のクライアントを返す。使えないときは nil(AI 機能は無効になる)。
+//
+// GOOGLE_CLOUD_PROJECT があれば Vertex AI 経由の Gemini を使う。
+// AI_BACKEND=fake なら、ローカルで画面を確かめるための固定応答を使う。
+func newGenerator() service.Generator {
+	if os.Getenv("AI_BACKEND") == "fake" {
+		log.Print("ai: using the fake generator")
+		return gemini.Fake{}
+	}
+	project := os.Getenv("GOOGLE_CLOUD_PROJECT")
+	if project == "" {
+		log.Print("ai: GOOGLE_CLOUD_PROJECT is not set; AI features are disabled")
+		return nil
+	}
+	location := getenv("GOOGLE_CLOUD_LOCATION", "asia-northeast1")
+	model := getenv("GEMINI_MODEL", "gemini-2.5-flash")
+	client, err := gemini.New(context.Background(), project, location, model)
+	if err != nil {
+		log.Printf("ai: init failed; AI features are disabled: %v", err)
+		return nil
+	}
+	log.Printf("ai: using %s in %s", model, location)
+	return client
 }
 
 // jwtSecret は JWT_SECRET を返す。

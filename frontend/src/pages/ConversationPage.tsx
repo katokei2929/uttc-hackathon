@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api, counterpartOf, formatPrice, type Conversation, type Message, type User } from '../api'
+import { useAiEnabled } from '../hooks/useAiEnabled'
 import { useFetch } from '../hooks/useFetch'
 
 const POLL_INTERVAL_MS = 3000
@@ -52,6 +53,8 @@ function Thread({ conversationId, user }: { conversationId: number; user: User }
   const [draft, setDraft] = useState('')
   const [sending, setSending] = useState(false)
   const [sendError, setSendError] = useState<string | null>(null)
+  const [suggesting, setSuggesting] = useState(false)
+  const aiEnabled = useAiEnabled()
   const bottomRef = useRef<HTMLDivElement>(null)
   // 定期取得で受け取った最後のメッセージ ID。次の取得で「これより後」を頼む。
   // 自分が送った分では進めない。進めると、その直前に相手が送ったメッセージを取りこぼす
@@ -111,6 +114,22 @@ function Thread({ conversationId, user }: { conversationId: number; user: User }
     }
   }
 
+  // 会話の流れから、AI に返信の案を作ってもらって入力欄に入れる。送信は利用者が行う
+  async function suggestReply() {
+    setSuggesting(true)
+    setSendError(null)
+    try {
+      const res = await api<{ reply: string }>(`/api/conversations/${conversationId}/reply-suggestion`, {
+        method: 'POST',
+      })
+      setDraft(res.reply)
+    } catch (err) {
+      setSendError(err instanceof Error ? err.message : 'AIの提案を取得できませんでした')
+    } finally {
+      setSuggesting(false)
+    }
+  }
+
   function handleSubmit(e: FormEvent) {
     e.preventDefault()
     void send()
@@ -146,6 +165,13 @@ function Thread({ conversationId, user }: { conversationId: number; user: User }
         <p className="error" role="alert">
           {sendError}
         </p>
+      )}
+      {aiEnabled && (
+        <div className="ai-assist">
+          <button type="button" className="secondary" onClick={suggestReply} disabled={suggesting || sending}>
+            {suggesting ? 'AIが考えています…' : '✨ AIに返信案を作ってもらう'}
+          </button>
+        </div>
       )}
       <form className="composer" onSubmit={handleSubmit}>
         <textarea
