@@ -38,9 +38,28 @@ func (h *Handler) requireAuth(next http.Handler) http.Handler {
 	})
 }
 
+// optionalAuth は、有効なトークンがあれば利用者をコンテキストに載せる。
+// トークンが無い・無効でも止めずに、未ログインとして通す。ログインなしで見られる画面用。
+func (h *Handler) optionalAuth(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer "); ok && token != "" {
+			if user, err := h.auth.Authenticate(r.Context(), token); err == nil {
+				r = r.WithContext(context.WithValue(r.Context(), userKey, user))
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
 // currentUser は requireAuth を通過したリクエストの利用者を返す。
 func currentUser(r *http.Request) *model.User {
 	return r.Context().Value(userKey).(*model.User)
+}
+
+// optionalUser は optionalAuth を通過したリクエストの利用者を返す。未ログインなら nil。
+func optionalUser(r *http.Request) *model.User {
+	user, _ := r.Context().Value(userKey).(*model.User)
+	return user
 }
 
 // CORS は許可したオリジンからのリクエストにだけ CORS ヘッダーを付ける。

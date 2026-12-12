@@ -28,6 +28,8 @@ export function ItemPage() {
         <h1>{item.title}</h1>
         <p className="detail-price">{formatPrice(item.price)}</p>
         <p className="muted">出品者: {item.seller.displayName}</p>
+        {/* key で、別の商品へ移ったときにいいねの表示を持ち越さない */}
+        <LikeButton key={`like-${item.id}`} item={item} />
         {/* key で、別の商品へ移ったときに購入の途中状態を持ち越さない */}
         <PurchasePanel key={item.id} item={item} onPurchased={reload} />
         <AskSellerButton key={`ask-${item.id}`} item={item} />
@@ -139,6 +141,52 @@ function AskSellerButton({ item }: { item: Item }) {
       <button type="button" className="secondary" onClick={open} disabled={opening}>
         出品者に質問する
       </button>
+    </div>
+  )
+}
+
+/** いいねの件数と、ログイン中なら切り替えボタンを表示する。 */
+function LikeButton({ item }: { item: Item }) {
+  const { state } = useAuth()
+  // 押した後はサーバーの応答で上書きする
+  const [like, setLike] = useState({ liked: item.likedByMe, count: item.likeCount })
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  if (state.status !== 'signedIn') {
+    return <p className="likes muted">♥ {like.count}</p>
+  }
+
+  async function toggle() {
+    setBusy(true)
+    setError(null)
+    try {
+      const updated = await api<Item>(`/api/items/${item.id}/like`, { method: like.liked ? 'DELETE' : 'PUT' })
+      setLike({ liked: updated.likedByMe, count: updated.likeCount })
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'いいねを更新できませんでした')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="likes">
+      <button
+        type="button"
+        className={like.liked ? 'like-button liked' : 'like-button'}
+        onClick={toggle}
+        disabled={busy}
+        aria-pressed={like.liked}
+      >
+        {like.liked ? '♥ いいね済み' : '♡ いいね'}
+      </button>
+      <span className="muted">{like.count}件</span>
+      {error && (
+        <span className="error" role="alert">
+          {error}
+        </span>
+      )}
     </div>
   )
 }

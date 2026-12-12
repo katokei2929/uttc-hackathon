@@ -35,13 +35,17 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.Handle("GET /api/me", h.requireAuth(http.HandlerFunc(h.me)))
 	mux.Handle("GET /api/me/items", h.requireAuth(http.HandlerFunc(h.listMyItems)))
 	mux.Handle("GET /api/me/purchases", h.requireAuth(http.HandlerFunc(h.listMyPurchases)))
+	mux.Handle("GET /api/me/likes", h.requireAuth(http.HandlerFunc(h.listMyLikes)))
 
 	// 商品の閲覧はログインなしでできる
 	mux.HandleFunc("GET /api/items", h.listItems)
-	mux.HandleFunc("GET /api/items/{id}", h.getItem)
+	mux.Handle("GET /api/items/{id}", h.optionalAuth(http.HandlerFunc(h.getItem)))
 	mux.HandleFunc("GET /api/items/{id}/image", h.getItemImage)
 	mux.Handle("POST /api/items", h.requireAuth(http.HandlerFunc(h.createItem)))
 	mux.Handle("POST /api/items/{id}/purchase", h.requireAuth(http.HandlerFunc(h.purchaseItem)))
+	// いいねは PUT で付け、DELETE で外す。どちらも繰り返して安全
+	mux.Handle("PUT /api/items/{id}/like", h.requireAuth(http.HandlerFunc(h.likeItem)))
+	mux.Handle("DELETE /api/items/{id}/like", h.requireAuth(http.HandlerFunc(h.unlikeItem)))
 
 	// DM。会話は商品ごとに、問い合わせた人と出品者の間で1つ
 	mux.Handle("POST /api/items/{id}/conversations", h.requireAuth(http.HandlerFunc(h.startConversation)))

@@ -485,3 +485,45 @@ button.secondary:hover:not(:disabled) {
 .ai-assist small {
   color: var(--muted);
 }
+
+/* いいね */
+.item-meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.item-likes {
+  color: var(--accent);
+  font-size: 0.8125rem;
+}
+
+.likes {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0.5rem 0;
+}
+
+button.like-button {
+  padding: 0.375rem 0.875rem;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--accent);
+  font-size: 0.875rem;
+}
+
+button.like-button:hover:not(:disabled) {
+  background: var(--danger-bg);
+}
+
+button.like-button.liked {
+  background: var(--accent);
+  color: #fff;
+}
+
+button.like-button.liked:hover:not(:disabled) {
+  background: var(--accent-hover);
+}

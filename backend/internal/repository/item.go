@@ -13,7 +13,8 @@ import (
 // 商品を読むクエリの共通部分。画像は有無だけを見て、本体は読まない。
 const (
 	itemColumns = `i.id, i.title, i.description, i.price, i.status, i.created_at,
-		u.id, u.display_name, (im.item_id IS NOT NULL)`
+		u.id, u.display_name, (im.item_id IS NOT NULL),
+		(SELECT COUNT(*) FROM likes l WHERE l.item_id = i.id)`
 	itemJoins = ` JOIN users u ON u.id = i.seller_id
 		LEFT JOIN item_images im ON im.item_id = i.id`
 )
@@ -205,11 +206,55 @@ func (r *ItemRepository) ListPurchases(ctx context.Context, buyerID int64, limit
 	return purchases, rows.Err()
 }
 
+// Like は userID のいいねを付ける。既に付いていれば何もしない。
+func (r *ItemRepository) Like(ctx context.Context, userID, itemID int64) error {
+	_, err := r.db.ExecContext(ctx,
+		`INSERT IGNORE INTO likes (user_id, item_id, created_at) VALUES (?, ?, ?)`,
+		userID, itemID, time.Now().UTC().Truncate(time.Microsecond))
+	return err
+}
+
+// Unlike は userID のいいねを外す。付いていなければ何もしない。
+func (r *ItemRepository) Unlike(ctx context.Context, userID, itemID int64) error {
+	_, err := r.db.ExecContext(ctx, `DELETE FROM likes WHERE user_id = ? AND item_id = ?`, userID, itemID)
+	return err
+}
+
+func (r *ItemRepository) IsLiked(ctx context.Context, userID, itemID int64) (bool, error) {
+	var liked bool
+	err := r.db.QueryRowContext(ctx,
+		`SELECT EXISTS(SELECT 1 FROM likes WHERE user_id = ? AND item_id = ?)`, userID, itemID).Scan(&liked)
+	return liked, err
+}
+
+// ListLiked は userID がいいねした商品を、いいねの新しい順に返す。
+func (r *ItemRepository) ListLiked(ctx context.Context, userID int64, limit int) ([]model.Item, error) {
+	rows, err := r.db.QueryContext(ctx,
+		`SELECT `+itemColumns+` FROM likes lk JOIN items i ON i.id = lk.item_id`+itemJoins+`
+		WHERE lk.user_id = ?
+		ORDER BY lk.created_at DESC, i.id DESC LIMIT ?`, userID, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	items := []model.Item{}
+	for rows.Next() {
+		var item model.Item
+		if err := rows.Scan(itemDest(&item)...); err != nil {
+			return nil, err
+		}
+		item.LikedByMe = true
+		items = append(items, item)
+	}
+	return items, rows.Err()
+}
+
 // itemDest は itemColumns の並びに対応する Scan 先を返す。
 func itemDest(item *model.Item) []any {
 	return []any{
 		&item.ID, &item.Title, &item.Description, &item.Price, &item.Status, &item.CreatedAt,
-		&item.Seller.ID, &item.Seller.DisplayName, &item.HasImage,
+		&item.Seller.ID, &item.Seller.DisplayName, &item.HasImage, &item.LikeCount,
 	}
 }
 

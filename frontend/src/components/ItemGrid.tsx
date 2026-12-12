@@ -19,7 +19,14 @@ export function ItemGrid({ items }: { items: Item[] }) {
           <Link to={`/items/${item.id}`} className="item-card">
             <ItemImage item={item} />
             <span className="item-title">{item.title}</span>
-            <span className="item-price">{formatPrice(item.price)}</span>
+            <span className="item-meta">
+              <span className="item-price">{formatPrice(item.price)}</span>
+              {item.likeCount > 0 && (
+                <span className="item-likes" aria-label={`いいね ${item.likeCount}件`}>
+                  ♥ {item.likeCount}
+                </span>
+              )}
+            </span>
           </Link>
         </li>
       ))}

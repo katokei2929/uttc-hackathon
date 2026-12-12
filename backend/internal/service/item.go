@@ -36,6 +36,10 @@ type ItemStore interface {
 	FindImage(ctx context.Context, itemID int64) (*model.Image, error)
 	Purchase(ctx context.Context, itemID, buyerID int64) error
 	ListPurchases(ctx context.Context, buyerID int64, limit int) ([]model.Purchase, error)
+	Like(ctx context.Context, userID, itemID int64) error
+	Unlike(ctx context.Context, userID, itemID int64) error
+	IsLiked(ctx context.Context, userID, itemID int64) (bool, error)
+	ListLiked(ctx context.Context, userID int64, limit int) ([]model.Item, error)
 }
 
 // ListingChecker は出品内容が出品禁止物に当たるかを判定する。
@@ -128,8 +132,42 @@ func (s *ItemService) ListBySeller(ctx context.Context, sellerID int64) ([]model
 	return s.items.List(ctx, repository.ItemFilter{SellerID: sellerID, Limit: listLimit})
 }
 
-func (s *ItemService) Get(ctx context.Context, id int64) (*model.Item, error) {
-	return s.items.FindByID(ctx, id)
+// Get は商品を返す。viewer(ログインしていなければ nil)がいいね済みかも設定する。
+func (s *ItemService) Get(ctx context.Context, id int64, viewer *model.User) (*model.Item, error) {
+	item, err := s.items.FindByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if viewer != nil {
+		if item.LikedByMe, err = s.items.IsLiked(ctx, viewer.ID, id); err != nil {
+			return nil, err
+		}
+	}
+	return item, nil
+}
+
+// SetLike は user のいいねを付ける(liked=true)か外し、更新後の商品を返す。
+// 同じ操作を繰り返しても結果は変わらない。
+func (s *ItemService) SetLike(ctx context.Context, user *model.User, itemID int64, liked bool) (*model.Item, error) {
+	// 存在しない商品へのいいねを、外部キーのエラーではなく ErrNotFound にする
+	if _, err := s.items.FindByID(ctx, itemID); err != nil {
+		return nil, err
+	}
+	var err error
+	if liked {
+		err = s.items.Like(ctx, user.ID, itemID)
+	} else {
+		err = s.items.Unlike(ctx, user.ID, itemID)
+	}
+	if err != nil {
+		return nil, err
+	}
+	return s.Get(ctx, itemID, user)
+}
+
+// ListLiked は userID がいいねした商品を、いいねの新しい順に返す。
+func (s *ItemService) ListLiked(ctx context.Context, userID int64) ([]model.Item, error) {
+	return s.items.ListLiked(ctx, userID, listLimit)
 }
 
 func (s *ItemService) Image(ctx context.Context, itemID int64) (*model.Image, error) {

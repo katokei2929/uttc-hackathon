@@ -79,6 +79,8 @@ export type Item = {
   price: number
   status: 'on_sale' | 'sold'
   hasImage: boolean
+  likeCount: number
+  likedByMe: boolean // 商品の詳細といいねの応答でだけ設定される
   seller: { id: number; displayName: string }
   createdAt: string
 }

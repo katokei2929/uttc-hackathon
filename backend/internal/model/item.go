@@ -30,6 +30,8 @@ type Item struct {
 	Price       int         `json:"price"`
 	Status      ItemStatus  `json:"status"`
 	HasImage    bool        `json:"hasImage"` // 画像は GET /api/items/{id}/image で取得する
+	LikeCount   int         `json:"likeCount"`
+	LikedByMe   bool        `json:"likedByMe"` // 商品の詳細といいねの応答でだけ設定する。一覧では常に false
 	Seller      UserSummary `json:"seller"`
 	CreatedAt   time.Time   `json:"createdAt"`
 }

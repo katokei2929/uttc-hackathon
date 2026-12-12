@@ -109,3 +109,67 @@ func TestListRejectsLongQuery(t *testing.T) {
 		t.Errorf("got %v, want ValidationError", err)
 	}
 }
+
+// fakeLikes は商品1件(ID 10)といいねをメモリ上に持つ ItemStore。
+type fakeLikes struct {
+	ItemStore                // 使わないメソッドは呼ばれたら panic する
+	likes     map[int64]bool // userID -> いいね済み
+}
+
+func (f *fakeLikes) FindByID(_ context.Context, id int64) (*model.Item, error) {
+	if id != 10 {
+		return nil, model.ErrNotFound
+	}
+	return &model.Item{ID: 10, LikeCount: len(f.likes)}, nil
+}
+
+func (f *fakeLikes) Like(_ context.Context, userID, _ int64) error {
+	f.likes[userID] = true
+	return nil
+}
+
+func (f *fakeLikes) Unlike(_ context.Context, userID, _ int64) error {
+	delete(f.likes, userID)
+	return nil
+}
+
+func (f *fakeLikes) IsLiked(_ context.Context, userID, _ int64) (bool, error) {
+	return f.likes[userID], nil
+}
+
+func TestSetLike(t *testing.T) {
+	ctx := context.Background()
+	svc := NewItemService(&fakeLikes{likes: map[int64]bool{}}, nil)
+
+	// 2回付けても1件のまま
+	for range 2 {
+		item, err := svc.SetLike(ctx, seller, 10, true)
+		if err != nil {
+			t.Fatalf("SetLike(true): %v", err)
+		}
+		if !item.LikedByMe || item.LikeCount != 1 {
+			t.Errorf("after like: likedByMe=%v likeCount=%d, want true and 1", item.LikedByMe, item.LikeCount)
+		}
+	}
+
+	// 未ログインの閲覧者には、いいね済みとは見せない
+	item, err := svc.Get(ctx, 10, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if item.LikedByMe || item.LikeCount != 1 {
+		t.Errorf("anonymous view: likedByMe=%v likeCount=%d, want false and 1", item.LikedByMe, item.LikeCount)
+	}
+
+	item, err = svc.SetLike(ctx, seller, 10, false)
+	if err != nil {
+		t.Fatalf("SetLike(false): %v", err)
+	}
+	if item.LikedByMe || item.LikeCount != 0 {
+		t.Errorf("after unlike: likedByMe=%v likeCount=%d, want false and 0", item.LikedByMe, item.LikeCount)
+	}
+
+	if _, err := svc.SetLike(ctx, seller, 999, true); !errors.Is(err, model.ErrNotFound) {
+		t.Errorf("unknown item: got %v, want ErrNotFound", err)
+	}
+}

@@ -6,6 +6,7 @@ import { useFetch } from '../hooks/useFetch'
 export function MyPage({ user }: { user: User }) {
   const listings = useFetch<{ items: Item[] }>('/api/me/items')
   const purchases = useFetch<{ purchases: Purchase[] }>('/api/me/purchases')
+  const likes = useFetch<{ items: Item[] }>('/api/me/likes')
 
   return (
     <main>
@@ -34,6 +35,20 @@ export function MyPage({ user }: { user: User }) {
             ) : (
               <p className="muted">
                 まだ購入していません。<Link to="/">商品を探す</Link>
+              </p>
+            ))}
+        </Section>
+      </section>
+
+      <section>
+        <h2>いいねした商品</h2>
+        <Section loading={likes.loading} error={likes.error}>
+          {likes.data &&
+            (likes.data.items.length > 0 ? (
+              <ItemGrid items={likes.data.items} />
+            ) : (
+              <p className="muted">
+                まだいいねした商品がありません。<Link to="/">商品を探す</Link>
               </p>
             ))}
         </Section>

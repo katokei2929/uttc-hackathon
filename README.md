@@ -39,6 +39,15 @@ Gemini を呼ばずに固定の応答を返すモードでバックエンドを�
 AI_BACKEND=fake go -C backend run ./cmd/server
 ```
 
+## テストと CI
+
+`main` へのプッシュとプルリクエストで、GitHub Actions(`.github/workflows/ci.yml`)が
+バックエンドの `gofmt`・`go vet`・`go test` と、フロントエンドの lint・ビルドを実行する。
+
+```bash
+go -C backend test ./...
+```
+
 ## デプロイ
 
 ### バックエンド(Cloud Run)

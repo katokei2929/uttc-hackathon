@@ -31,7 +31,7 @@ func (h *Handler) getItem(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	item, err := h.items.Get(r.Context(), id)
+	item, err := h.items.Get(r.Context(), id, optionalUser(r))
 	switch {
 	case errors.Is(err, model.ErrNotFound):
 		writeError(w, http.StatusNotFound, "商品が見つかりません")
@@ -143,6 +143,39 @@ func (h *Handler) purchaseItem(w http.ResponseWriter, r *http.Request) {
 	default:
 		writeJSON(w, http.StatusOK, item)
 	}
+}
+
+func (h *Handler) likeItem(w http.ResponseWriter, r *http.Request) {
+	h.setLike(w, r, true)
+}
+
+func (h *Handler) unlikeItem(w http.ResponseWriter, r *http.Request) {
+	h.setLike(w, r, false)
+}
+
+func (h *Handler) setLike(w http.ResponseWriter, r *http.Request, liked bool) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	item, err := h.items.SetLike(r.Context(), currentUser(r), id, liked)
+	switch {
+	case errors.Is(err, model.ErrNotFound):
+		writeError(w, http.StatusNotFound, "商品が見つかりません")
+	case err != nil:
+		internalError(w, r, err)
+	default:
+		writeJSON(w, http.StatusOK, item)
+	}
+}
+
+func (h *Handler) listMyLikes(w http.ResponseWriter, r *http.Request) {
+	items, err := h.items.ListLiked(r.Context(), currentUser(r).ID)
+	if err != nil {
+		internalError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": items})
 }
 
 func (h *Handler) listMyItems(w http.ResponseWriter, r *http.Request) {
