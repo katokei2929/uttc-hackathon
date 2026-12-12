@@ -98,7 +98,7 @@ func (r *ConversationRepository) ListMessages(ctx context.Context, conversationI
 	return messages, rows.Err()
 }
 
-// AddMessage はメッセージを保存し、会話の更新日時を進める。
+// AddMessage は会話の更新日時を進め、メッセージを保存する。同じ会話への同時送信は直列に処理される。
 func (r *ConversationRepository) AddMessage(ctx context.Context, conversationID, senderID int64, body string) (*model.Message, error) {
 	now := time.Now().UTC().Truncate(time.Microsecond)
 
@@ -108,6 +108,12 @@ func (r *ConversationRepository) AddMessage(ctx context.Context, conversationID,
 	}
 	defer tx.Rollback() //nolint:errcheck // Commit 後は何もしない
 
+	// 先に会話の行を更新して排他ロックを取る。
+	// メッセージの INSERT を先にすると、外部キーの確認で会話の行に共有ロックがかかり、
+	// 同時に送信した2つのトランザクションが互いの排他ロックを待ってデッドロックする。
+	if _, err := tx.ExecContext(ctx, `UPDATE conversations SET updated_at = ? WHERE id = ?`, now, conversationID); err != nil {
+		return nil, err
+	}
 	res, err := tx.ExecContext(ctx,
 		`INSERT INTO messages (conversation_id, sender_id, body, created_at) VALUES (?, ?, ?, ?)`,
 		conversationID, senderID, body, now)
@@ -116,9 +122,6 @@ func (r *ConversationRepository) AddMessage(ctx context.Context, conversationID,
 	}
 	id, err := res.LastInsertId()
 	if err != nil {
-		return nil, err
-	}
-	if _, err := tx.ExecContext(ctx, `UPDATE conversations SET updated_at = ? WHERE id = ?`, now, conversationID); err != nil {
 		return nil, err
 	}
 	if err := tx.Commit(); err != nil {

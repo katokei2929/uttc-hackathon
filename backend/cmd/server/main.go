@@ -16,6 +16,7 @@ import (
 	"github.com/keigo/uttc-hackathon/backend/internal/gemini"
 	"github.com/keigo/uttc-hackathon/backend/internal/handler"
 	"github.com/keigo/uttc-hackathon/backend/internal/repository"
+	"github.com/keigo/uttc-hackathon/backend/internal/seed"
 	"github.com/keigo/uttc-hackathon/backend/internal/service"
 	"github.com/keigo/uttc-hackathon/backend/migrations"
 )
@@ -43,7 +44,20 @@ func main() {
 
 	mux := http.NewServeMux()
 	itemRepo := repository.NewItemRepository(conn)
-	conversations := service.NewConversationService(repository.NewConversationRepository(conn), itemRepo)
+	convRepo := repository.NewConversationRepository(conn)
+	conversations := service.NewConversationService(convRepo, itemRepo)
+
+	// SEED_DEMO_PASSWORD があれば、そのパスワードでデモ用のアカウントと商品を一度だけ投入する
+	if password := os.Getenv("SEED_DEMO_PASSWORD"); password != "" {
+		seedCtx, cancelSeed := context.WithTimeout(context.Background(), time.Minute)
+		err := seed.Run(seedCtx, password, auth, itemRepo, convRepo)
+		cancelSeed()
+		if err != nil {
+			// デモデータの失敗でサービス全体を止めない
+			log.Printf("%v", err)
+		}
+	}
+
 	ai := service.NewAIService(newGenerator(), conversations)
 	items := service.NewItemService(itemRepo, ai)
 	handler.New(conn, auth, items, conversations, ai).Register(mux)

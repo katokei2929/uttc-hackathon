@@ -39,6 +39,19 @@ Gemini を呼ばずに固定の応答を返すモードでバックエンドを�
 AI_BACKEND=fake go -C backend run ./cmd/server
 ```
 
+## デモデータ
+
+環境変数 `SEED_DEMO_PASSWORD` を付けて起動すると、デモ用のアカウント3人
+(`demo-sakura` / `demo-kenta` / `demo-mio` `@example.com`)と商品8点、いいね、会話、購入を
+一度だけ投入する。値は全デモアカウント共通のログイン用パスワードになる。
+ローカル用の値は `backend/.env.example` にある。
+
+```bash
+AI_BACKEND=fake SEED_DEMO_PASSWORD=<パスワード> go -C backend run ./cmd/server
+```
+
+本番では Secret Manager にシークレット `SEED_DEMO_PASSWORD` を作り、Cloud Run の環境変数として参照する。
+
 ## テストと CI
 
 `main` へのプッシュとプルリクエストで、GitHub Actions(`.github/workflows/ci.yml`)が

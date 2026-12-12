@@ -35,6 +35,20 @@
         "./cmd/server"
       ],
       "port": 8080
+    },
+    {
+      "name": "backend-demo",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "AI_BACKEND=fake",
+        "SEED_DEMO_PASSWORD=local-demo-pass",
+        "go",
+        "-C",
+        "backend",
+        "run",
+        "./cmd/server"
+      ],
+      "port": 8080
     }
   ]
 }
