@@ -418,13 +418,19 @@ button.secondary:hover:not(:disabled) {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
-  height: 50vh;
+  /* 中身に合わせて伸び、長い会話は 50vh で止めて中をスクロールさせる */
+  max-height: 50vh;
   margin: 1rem 0;
   padding: 1rem;
   overflow-y: auto;
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--surface);
+}
+
+/* 「最初のメッセージを…」などの案内文。余白で欄が縦に伸びないようにする */
+.messages > .muted {
+  margin: 0;
 }
 
 .message {
