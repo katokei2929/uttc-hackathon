@@ -1,9 +1,8 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api, type Item, type ListingDraft } from '../api'
 import { useAiEnabled } from '../hooks/useAiEnabled'
-
-const MAX_IMAGE_BYTES = 5 * 1024 * 1024
+import { prepareImage } from '../image'
 
 export function SellPage() {
   const navigate = useNavigate()
@@ -17,6 +16,7 @@ export function SellPage() {
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [drafting, setDrafting] = useState(false)
+  const [preparingImage, setPreparingImage] = useState(false)
 
   // プレビュー用の URL は、差し替えたときと画面を離れるときに解放する
   useEffect(() => {
@@ -24,15 +24,27 @@ export function SellPage() {
     return () => URL.revokeObjectURL(previewUrl)
   }, [previewUrl])
 
-  function handleImageChange(file: File | null) {
-    if (file && file.size > MAX_IMAGE_BYTES) {
-      setError('画像は5MB以内にしてください')
-      file = null
-    } else {
-      setError(null)
+  // 選ばれた画像を、送信できる大きさに整えてから保持する。大きい写真は自動で縮小する
+  async function handleImageChange(e: ChangeEvent<HTMLInputElement>) {
+    const input = e.currentTarget
+    const file = input.files?.[0] ?? null
+    setError(null)
+    setImage(null)
+    setPreviewUrl(null)
+    if (!file) return
+
+    setPreparingImage(true)
+    try {
+      const prepared = await prepareImage(file)
+      setImage(prepared)
+      setPreviewUrl(URL.createObjectURL(prepared))
+    } catch (err) {
+      // 使えない画像のときは選択欄も空に戻す。ファイル名が残ると、画像が付いたように見えてしまう
+      input.value = ''
+      setError(err instanceof Error ? err.message : '画像を読み込めませんでした')
+    } finally {
+      setPreparingImage(false)
     }
-    setImage(file)
-    setPreviewUrl(file ? URL.createObjectURL(file) : null)
   }
 
   // 入力済みの商品名・説明(メモとして)・画像から、AI に出品内容の案を作ってもらう
@@ -76,7 +88,7 @@ export function SellPage() {
     }
   }
 
-  const busy = submitting || drafting
+  const busy = submitting || drafting || preparingImage
   const canDraft = title.trim() !== '' || image !== null
 
   return (
@@ -88,10 +100,15 @@ export function SellPage() {
           <input
             type="file"
             accept="image/jpeg,image/png,image/webp"
-            onChange={(e) => handleImageChange(e.target.files?.[0] ?? null)}
+            onChange={handleImageChange}
           />
-          <small>JPEG・PNG・WebP、5MBまで</small>
+          <small>JPEG・PNG・WebP。大きい写真は自動で縮小します</small>
         </label>
+        {preparingImage && (
+          <p className="muted" role="status">
+            画像を準備しています…
+          </p>
+        )}
         {previewUrl && <img className="preview" src={previewUrl} alt="選択した画像のプレビュー" />}
         <label>
           商品名
